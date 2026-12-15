@@ -102,7 +102,7 @@ def test_key_not_configured_is_503(anon_client, monkeypatch):
 def test_page_is_served_without_data(anon_client):
     r = anon_client.get("/dashboard")
     assert r.status_code == 200 and "text/html" in r.headers["content-type"]
-    assert "Panel del operador" in r.text
+    assert "Venison" in r.text and "Operaciones" in r.text
 
 
 # ---------- Métricas y cola ----------
@@ -121,6 +121,25 @@ def test_summary(vapi_client, dash_client):
     assert s["resolved_without_human_pct"] == 75.0
     assert {o["outcome"]: o["count"] for o in s["outcomes"]} == {"return_created": 1, "order_not_found": 1, "transferred": 1, "rejected": 1}
     assert sum(d["count"] for d in s["calls_by_day"]) == 4
+
+
+def test_summary_has_previous_period_and_escalation(vapi_client, dash_client, db):
+    seed_calls(vapi_client)
+    db.execute("UPDATE calls SET started_at = NOW() - interval '40 days' WHERE vapi_call_id IN ('a', 'b')")
+    db.commit()
+    s = dash_client.get(API + "/summary?days=30").json()
+    assert s["total_calls"] == 2 and s["transferred_pct"] == 50.0
+    assert s["previous"]["total_calls"] == 2 and s["previous"]["returns_created"] == 1
+    assert dash_client.get(API + "/summary?days=7").json()["previous"]["total_calls"] == 0
+
+
+def test_queue_filters_by_order_and_days(vapi_client, dash_client, db):
+    seed_calls(vapi_client)
+    assert dash_client.get(API + "/calls?follow_up=all&order_id=3").json()["total"] == 2
+    assert dash_client.get(API + "/calls?follow_up=all&order_id=0").status_code == 422
+    db.execute("UPDATE calls SET started_at = NOW() - interval '40 days' WHERE vapi_call_id = 'a'")
+    db.commit()
+    assert dash_client.get(API + "/calls?follow_up=all&days=30").json()["total"] == 3
 
 
 def test_summary_without_calls(dash_client):

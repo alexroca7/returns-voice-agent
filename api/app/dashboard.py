@@ -53,17 +53,36 @@ def _iso(value: datetime | None) -> str | None:
 
 # ---------- Métricas ----------
 
+def _kpis(conn, clause: str, params: tuple) -> dict:
+    total, without_human, returns, transferred, avg_duration, avg_cost, sum_cost = conn.execute(
+        f"""
+        SELECT count(*), count(*) FILTER (WHERE NOT transferred), count(*) FILTER (WHERE return_created),
+               count(*) FILTER (WHERE transferred), avg(duration_seconds), avg(cost), COALESCE(sum(cost), 0)
+        FROM calls WHERE {clause}
+        """,
+        params,
+    ).fetchone()
+    return {
+        "total_calls": total,
+        "resolved_without_human_pct": round(100 * without_human / total, 1) if total else None,
+        "transferred_pct": round(100 * transferred / total, 1) if total else None,
+        "returns_created": returns,
+        "avg_duration_seconds": _float(avg_duration, 1),
+        "avg_cost": _float(avg_cost),
+        "total_cost": _float(sum_cost),
+    }
+
+
 @api.get("/summary")
 def summary(days: int = Query(30, ge=1, le=365)):
     with get_connection() as conn:
-        total, without_human, returns, avg_duration, avg_cost, sum_cost = conn.execute(
-            f"""
-            SELECT count(*), count(*) FILTER (WHERE NOT transferred), count(*) FILTER (WHERE return_created),
-                   avg(duration_seconds), avg(cost), COALESCE(sum(cost), 0)
-            FROM calls WHERE {WINDOW}
-            """,
-            (days,),
-        ).fetchone()
+        current = _kpis(conn, WINDOW, (days,))
+        # El periodo anterior, del mismo tamaño, para poder comparar.
+        previous = _kpis(
+            conn,
+            f"{WHEN} >= NOW() - make_interval(days => %s) AND {WHEN} < NOW() - make_interval(days => %s)",
+            (2 * days, days),
+        )
         outcomes = conn.execute(
             f"SELECT COALESCE(outcome, 'unknown'), count(*) FROM calls WHERE {WINDOW} GROUP BY 1 ORDER BY 2 DESC, 1",
             (days,),
@@ -84,12 +103,8 @@ def summary(days: int = Query(30, ge=1, le=365)):
         pending = conn.execute("SELECT count(*) FROM calls WHERE follow_up_status = 'pending'").fetchone()[0]
     return {
         "days": days,
-        "total_calls": total,
-        "resolved_without_human_pct": round(100 * without_human / total, 1) if total else None,
-        "returns_created": returns,
-        "avg_duration_seconds": _float(avg_duration, 1),
-        "avg_cost": _float(avg_cost),
-        "total_cost": _float(sum_cost),
+        **current,
+        "previous": previous,
         "pending_follow_ups": pending,
         "outcomes": [{"outcome": o, "count": c} for o, c in outcomes],
         "eligibility_codes": [{"code": k, "count": c} for k, c in codes],
@@ -122,6 +137,8 @@ def _call(row: tuple, with_transcript: bool = False) -> dict:
 def list_calls(
     follow_up: Literal["pending", "done", "none", "all"] = "pending",
     outcome: str | None = Query(None, max_length=40),
+    order_id: int | None = Query(None, ge=1, le=2**31 - 1),
+    days: int | None = Query(None, ge=1, le=365),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ):
@@ -132,6 +149,12 @@ def list_calls(
     if outcome:
         where.append("outcome = %s")
         params.append(outcome)
+    if order_id is not None:
+        where.append("order_id = %s")
+        params.append(order_id)
+    if days is not None:
+        where.append(WINDOW)
+        params.append(days)
     clause = "WHERE " + " AND ".join(where) if where else ""
     with get_connection() as conn:
         rows = conn.execute(

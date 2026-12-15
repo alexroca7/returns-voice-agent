@@ -49,7 +49,7 @@ Endpoints: `GET /health`, `GET /orders/{id}`, `POST /returns/eligibility`, `POST
 
 `POST /vapi/end-of-call` recibe el informe de fin de llamada de Vapi y guarda una fila en la tabla `calls`. Si el mismo informe llega dos veces no se duplica, y los mensajes de Vapi que no son un informe de fin de llamada se ignoran con `200`. La tabla se crea con `db/schema.sql` en una base nueva, o con `db/migrations/001_calls.sql` y `002_call_followup.sql` en una que ya existe.
 
-Al guardar el informe, la API también clasifica la llamada (pedido consultado, último `code` de `check_eligibility` y un `outcome`) y deja en `pending` las que una persona debería revisar. El panel (`app/dashboard.py`, `app/static/dashboard.html`) ofrece `GET /dashboard/api/summary`, `/calls`, `/calls/{id}`, `/insights` y `PATCH /calls/{id}/follow-up`, todos con `X-Dashboard-Key`.
+Al guardar el informe, la API también clasifica la llamada (pedido consultado, último `code` de `check_eligibility` y un `outcome`) y deja en `pending` las que una persona debería revisar. El panel (`app/dashboard.py`, `app/static/dashboard.html`) ofrece `GET /dashboard/api/summary` (con el periodo anterior para comparar), `/calls` (filtros `follow_up`, `outcome`, `order_id`, `days`, paginación), `/calls/{id}`, `/insights` y `PATCH /calls/{id}/follow-up`, todos con `X-Dashboard-Key`.
 
 ## 2. Crear la base de datos de tests (`venison_test`)
 
@@ -68,4 +68,4 @@ No hace falta cargar el seed: los tests lo recargan solos antes de cada prueba. 
 uv run --env-file .env pytest -v
 ```
 
-Deberías ver `99 passed`. Si falla con "database venison_test does not exist", repite el paso 2.
+Deberías ver `101 passed`. Si falla con "database venison_test does not exist", repite el paso 2.

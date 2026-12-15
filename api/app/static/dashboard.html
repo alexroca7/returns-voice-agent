@@ -3,170 +3,416 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Venison · Panel del operador</title>
+<title>Venison · Operaciones</title>
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --mute:#667085; --line:#e4e7ec; --accent:#2457d6; --ok:#1a7f4b; --warn:#b54708; --bad:#b42318; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.45 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; background:var(--bg); color:var(--ink); }
-  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 24px; background:var(--card); border-bottom:1px solid var(--line); }
-  h1 { font-size:18px; margin:0; } h2 { font-size:15px; margin:0 0 10px; }
-  main { max-width:1180px; margin:0 auto; padding:20px 24px 60px; }
-  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  input, select, textarea, button { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); }
-  button { cursor:pointer; } button.primary { background:var(--accent); color:#fff; border-color:var(--accent); } button.ok { background:var(--ok); color:#fff; border-color:var(--ok); }
-  .grid { display:grid; gap:14px; } .kpis { grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); }
-  .two { grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); margin-top:14px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
-  .kpi .v { font-size:26px; font-weight:650; } .kpi .l { color:var(--mute); font-size:12px; }
-  .bar { display:grid; grid-template-columns:minmax(120px,40%) 1fr 34px; gap:8px; align-items:center; margin:5px 0; }
-  .bar .t { background:#eef2fb; border-radius:4px; height:12px; } .bar .t i { display:block; height:12px; border-radius:4px; background:var(--accent); }
-  .bar .n { text-align:right; color:var(--mute); }
-  table { width:100%; border-collapse:collapse; } th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { font-size:12px; color:var(--mute); font-weight:600; } tr.click { cursor:pointer; } tr.click:hover { background:#f2f5fc; }
-  .tag { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; background:#eef2fb; }
-  .tag.pending { background:#fef0c7; color:var(--warn); } .tag.done { background:#d1fadf; color:var(--ok); }
-  .mute { color:var(--mute); } .err { color:var(--bad); margin:8px 0; }
-  .insight { border-left:3px solid var(--accent); padding:2px 0 2px 10px; margin:10px 0; }
-  .insight b { display:block; } pre { white-space:pre-wrap; background:#f3f4f6; border-radius:6px; padding:10px; max-height:300px; overflow:auto; margin:8px 0; }
-  #detail { margin-top:14px; display:none; }
+  :root {
+    --bg:#f6f7f9; --card:#fff; --ink:#0f172a; --ink2:#334155; --mute:#64748b; --line:#e2e8f0; --line2:#f1f5f9;
+    --brand:#0f172a; --accent:#2563eb; --good:#0f9d6b; --warn:#d97706; --bad:#dc2626; --info:#64748b;
+    --radius:10px; --shadow:0 1px 2px rgba(15,23,42,.04);
+  }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; font:13.5px/1.5 Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif; background:var(--bg); color:var(--ink); font-variant-numeric:tabular-nums; }
+  button, input, select, textarea { font:inherit; color:inherit; }
+  .hidden { display:none !important; }
+
+  /* Cabecera y navegación */
+  .top { background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  .top-in { max-width:1240px; margin:0 auto; padding:0 28px; display:flex; align-items:center; gap:28px; height:56px; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:650; letter-spacing:-.01em; font-size:15px; }
+  .mark { width:24px; height:24px; border-radius:7px; background:var(--brand); display:grid; place-items:center; }
+  .mark i { width:8px; height:8px; border-radius:50%; background:#fff; }
+  .brand small { color:var(--mute); font-weight:500; font-size:12px; margin-left:2px; }
+  nav { display:flex; gap:4px; height:100%; }
+  nav button { white-space:nowrap; background:none; border:0; border-bottom:2px solid transparent; padding:0 12px; cursor:pointer; color:var(--mute); font-weight:550; display:flex; align-items:center; gap:7px; }
+  nav button:hover { color:var(--ink); } nav button.on { color:var(--ink); border-bottom-color:var(--ink); }
+  .badge { background:var(--bad); color:#fff; border-radius:99px; font-size:11px; font-weight:650; padding:0 6px; line-height:17px; min-width:18px; text-align:center; }
+  .spacer { flex:1; } .updated { color:var(--mute); font-size:12px; }
+  main { max-width:1240px; margin:0 auto; padding:24px 28px 64px; }
+
+  /* Controles */
+  .ctl { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:6px 10px; height:32px; }
+  .ctl:focus, textarea:focus { outline:2px solid color-mix(in srgb,var(--accent) 35%, transparent); outline-offset:1px; border-color:var(--accent); }
+  .btn { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:0 12px; height:32px; cursor:pointer; font-weight:550; }
+  .btn:hover { background:var(--line2); } .btn.primary { background:var(--brand); color:#fff; border-color:var(--brand); } .btn.primary:hover { background:#1e293b; }
+  .btn.good { background:var(--good); color:#fff; border-color:var(--good); }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .head { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; margin-bottom:18px; flex-wrap:wrap; }
+  h1 { font-size:20px; letter-spacing:-.02em; margin:0; } h2 { font-size:13.5px; margin:0; font-weight:650; }
+  .muted { color:var(--mute); } .lead { margin:2px 0 0; color:var(--mute); }
+
+  /* Tarjetas */
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+  .pad { padding:16px 18px; } .card-h { display:flex; justify-content:space-between; align-items:center; padding:14px 18px; border-bottom:1px solid var(--line); }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; }
+  .kpi { padding:16px 18px; }
+  .kpi .l { color:var(--mute); font-size:12px; font-weight:550; }
+  .kpi .v { font-size:28px; font-weight:650; letter-spacing:-.02em; margin:4px 0 2px; line-height:1.15; }
+  .kpi .d { font-size:12px; font-weight:600; } .d.good { color:var(--good); } .d.bad { color:var(--bad); } .d.flat { color:var(--mute); }
+  .kpi .d span { color:var(--mute); font-weight:450; }
+  .alert { display:flex; align-items:center; gap:14px; padding:12px 16px; border:1px solid #fde68a; background:#fffbeb; border-radius:var(--radius); margin-bottom:14px; color:#92400e; }
+  .alert b { color:#78350f; } .alert .btn { margin-left:auto; background:#fff; }
+  .alert.ok { border-color:#bbf7d0; background:#f0fdf4; color:#166534; }
+  .cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:14px; margin-top:14px; }
+
+  /* Gráficos */
+  .stack { display:flex; height:10px; border-radius:99px; overflow:hidden; background:var(--line2); margin:6px 0 14px; }
+  .stack i { display:block; height:100%; }
+  .legend-row { display:grid; grid-template-columns:12px 1fr auto 52px; gap:10px; align-items:center; padding:7px 0; border-top:1px solid var(--line2); }
+  .legend-row i { width:10px; height:10px; border-radius:3px; } .legend-row .n { font-weight:650; } .legend-row .p { color:var(--mute); text-align:right; }
+  .hbar { display:grid; grid-template-columns:minmax(120px,40%) 1fr 36px; gap:12px; align-items:center; padding:6px 0; }
+  .hbar .t { background:var(--line2); border-radius:99px; height:8px; overflow:hidden; } .hbar .t i { display:block; height:100%; border-radius:99px; background:var(--ink2); }
+  .hbar .n { text-align:right; font-weight:600; }
+  svg text { fill:var(--mute); font-size:10.5px; font-family:inherit; }
+
+  /* Tablas */
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:11.5px; color:var(--mute); font-weight:600; padding:9px 14px; background:#fafbfc; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td { white-space:nowrap; padding:11px 14px; border-bottom:1px solid var(--line2); vertical-align:middle; }
+  tbody tr { cursor:pointer; } tbody tr:hover { background:#fafbfd; } tbody tr:last-child td { border-bottom:0; }
+  .pill { display:inline-flex; align-items:center; gap:6px; padding:1px 9px; border-radius:6px; font-size:12px; font-weight:600; background:color-mix(in srgb,var(--c) 11%, #fff); color:color-mix(in srgb,var(--c) 80%, #000); white-space:nowrap; }
+  .pill::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--c); }
+  .pager { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; border-top:1px solid var(--line); color:var(--mute); }
+  .empty { padding:36px 12px; text-align:center; color:var(--mute); }
+  .filters { display:flex; gap:10px; flex-wrap:wrap; padding:12px 14px; border-bottom:1px solid var(--line); align-items:center; }
+
+  /* Mejoras */
+  .insight { display:grid; grid-template-columns:44px 1fr auto; gap:14px; align-items:start; padding:16px 18px; border-top:1px solid var(--line2); }
+  .insight:first-child { border-top:0; } .insight .c { font-size:22px; font-weight:650; letter-spacing:-.02em; color:var(--c); text-align:center; line-height:1.2; }
+  .insight b { display:block; margin-bottom:2px; }
+
+  /* Panel lateral */
+  .scrim { position:fixed; inset:0; background:rgba(15,23,42,.35); z-index:20; }
+  .drawer { position:fixed; top:0; right:0; bottom:0; width:min(560px,100%); background:var(--card); z-index:21; box-shadow:-12px 0 40px rgba(15,23,42,.18); display:flex; flex-direction:column; }
+  .drawer-h { padding:16px 20px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
+  .drawer-b { padding:18px 20px; overflow:auto; flex:1; } .drawer-f { padding:14px 20px; border-top:1px solid var(--line); background:#fafbfc; }
+  .facts { display:grid; grid-template-columns:repeat(2,1fr); gap:12px 18px; margin-bottom:20px; }
+  .facts dt { color:var(--mute); font-size:11.5px; font-weight:550; } .facts dd { margin:0; font-weight:600; }
+  .chat { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+  .msg { max-width:86%; padding:8px 12px; border-radius:12px; white-space:pre-wrap; word-break:break-word; }
+  .msg.ai { background:var(--line2); align-self:flex-start; border-bottom-left-radius:4px; }
+  .msg.user { background:var(--ink); color:#fff; align-self:flex-end; border-bottom-right-radius:4px; }
+  .msg small { display:block; font-size:10.5px; opacity:.65; font-weight:600; margin-bottom:1px; }
+  textarea { width:100%; border:1px solid var(--line); border-radius:8px; padding:8px 10px; resize:vertical; margin:8px 0; }
+  .x { background:none; border:0; font-size:22px; line-height:1; cursor:pointer; color:var(--mute); }
+
+  /* Acceso */
+  .gate { max-width:380px; margin:12vh auto 0; padding:28px; text-align:center; }
+  .gate .mark { margin:0 auto 14px; width:36px; height:36px; border-radius:10px; } .gate .mark i { width:12px; height:12px; }
+  .gate input { width:100%; margin:16px 0 10px; height:38px; } .gate .btn { width:100%; height:38px; }
+  .err { color:var(--bad); min-height:20px; margin-top:8px; font-size:13px; }
+  @media (max-width:980px) { .updated { display:none; } }
+  @media (max-width:720px) { .top-in { gap:12px; padding:0 14px; overflow-x:auto; } main { padding:18px 14px 50px; } .cols { grid-template-columns:1fr; } .updated, .brand small { display:none; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>Venison · Panel del operador</h1>
-  <div class="row">
-    <label class="mute" for="days">Periodo</label>
-    <select id="days"><option value="7">7 días</option><option value="30" selected>30 días</option><option value="90">90 días</option></select>
-    <input id="key" type="password" placeholder="Clave del dashboard" autocomplete="off" size="22">
-    <button class="primary" id="enter">Entrar</button>
-    <button id="reload" title="Actualizar">↻</button>
-  </div>
-</header>
-<main>
-  <div id="msg" class="err"></div>
 
-  <section class="grid kpis" id="kpis"></section>
+<div id="gate" class="card gate hidden">
+  <div class="mark"><i></i></div>
+  <h1>Venison · Operaciones</h1>
+  <p class="muted" style="margin:4px 0 0">Introduce la clave de acceso para ver el panel.</p>
+  <input id="key" class="ctl" type="password" placeholder="Clave de acceso" autocomplete="off">
+  <button class="btn primary" id="enter">Entrar</button>
+  <div id="gateErr" class="err"></div>
+</div>
 
-  <section class="grid two">
-    <div class="card"><h2>Cómo terminan las llamadas</h2><div id="outcomes"></div></div>
-    <div class="card"><h2>Llamadas por día</h2><div id="byday"></div></div>
-    <div class="card"><h2>Resultado de la comprobación del pedido</h2><div id="codes"></div></div>
-    <div class="card"><h2>Motivo de fin (según Vapi)</h2><div id="reasons"></div></div>
-  </section>
+<div id="app" class="hidden">
+  <div class="top"><div class="top-in">
+    <div class="brand"><div class="mark"><i></i></div>Venison <small>Operaciones</small></div>
+    <nav id="nav">
+      <button data-view="overview" class="on">Resumen</button>
+      <button data-view="calls">Llamadas</button>
+      <button data-view="followup">Seguimiento <span class="badge hidden" id="pendBadge"></span></button>
+      <button data-view="insights">Mejoras del agente</button>
+    </nav>
+    <div class="spacer"></div>
+    <span class="updated" id="updated"></span>
+    <select id="days" class="ctl" aria-label="Periodo"><option value="7">Últimos 7 días</option><option value="30" selected>Últimos 30 días</option><option value="90">Últimos 90 días</option></select>
+    <button class="btn" id="logout">Salir</button>
+  </div></div>
 
-  <section class="card" style="margin-top:14px">
-    <div class="row" style="justify-content:space-between">
-      <h2 style="margin:0">Cola del operador</h2>
-      <div class="row"><label class="mute" for="filter">Mostrar</label>
-        <select id="filter"><option value="pending">Pendientes</option><option value="done">Resueltas</option><option value="none">Sin seguimiento</option><option value="all">Todas</option></select></div>
-    </div>
-    <p class="mute">Llamadas que una persona debería mirar: transferencias, pedidos no encontrados, clientes que no llegaron a registrar la devolución. Pulsa una fila para ver la transcripción.</p>
-    <div style="overflow:auto"><table><thead><tr><th>Fecha</th><th>Resultado</th><th>Pedido</th><th>Duración</th><th>Estado</th><th>Nota</th></tr></thead><tbody id="queue"></tbody></table></div>
-    <div id="detail" class="card"></div>
-  </section>
+  <main>
+    <div id="msg" class="err"></div>
 
-  <section class="card" style="margin-top:14px">
-    <h2>Mejoras sugeridas para el agente</h2>
-    <p class="mute">Reglas automáticas sobre las llamadas del periodo (no usan IA): agrupan lo que el agente no resolvió.</p>
-    <div id="insights"></div>
-  </section>
-</main>
+    <section id="v-overview">
+      <div class="head"><div><h1>Resumen</h1><p class="lead" id="periodLabel"></p></div></div>
+      <div id="alert"></div>
+      <div class="kpis" id="kpis"></div>
+      <div class="cols">
+        <div class="card"><div class="card-h"><h2>Llamadas por día</h2></div><div class="pad" id="byday"></div></div>
+        <div class="card"><div class="card-h"><h2>Resultado de las llamadas</h2></div><div class="pad" id="outcomes"></div></div>
+        <div class="card"><div class="card-h"><h2>Comprobación del pedido</h2></div><div class="pad" id="codes"></div></div>
+        <div class="card"><div class="card-h"><h2>Motivo de fin de llamada</h2></div><div class="pad" id="reasons"></div></div>
+      </div>
+    </section>
+
+    <section id="v-list" class="hidden">
+      <div class="head"><div><h1 id="listTitle"></h1><p class="lead" id="listLead"></p></div><button class="btn" id="export">Exportar CSV</button></div>
+      <div class="card">
+        <div class="filters" id="filters">
+          <input id="fOrder" class="ctl" type="number" min="1" placeholder="Buscar por nº de pedido" style="width:190px">
+          <select id="fOutcome" class="ctl"></select>
+          <select id="fStatus" class="ctl"><option value="all">Todos los estados</option><option value="pending">Pendientes</option><option value="done">Resueltas</option><option value="none">Sin seguimiento</option></select>
+          <select id="fPeriod" class="ctl"><option value="">Todo el histórico</option><option value="period">Periodo seleccionado</option></select>
+        </div>
+        <div style="overflow:auto"><table><thead><tr><th>Fecha</th><th>Resultado</th><th>Pedido</th><th>Duración</th><th>Coste</th><th>Seguimiento</th><th>Nota</th></tr></thead><tbody id="rows"></tbody></table></div>
+        <div class="pager"><span id="count"></span><span class="row"><button class="btn" id="prev">Anterior</button><button class="btn" id="next">Siguiente</button></span></div>
+      </div>
+    </section>
+
+    <section id="v-insights" class="hidden">
+      <div class="head"><div><h1>Mejoras del agente</h1><p class="lead">Lo que el agente no ha resuelto en el periodo, agrupado, con una acción recomendada. Son reglas automáticas, no IA.</p></div></div>
+      <div class="card" id="insights"></div>
+    </section>
+  </main>
+
+  <div id="scrim" class="scrim hidden"></div>
+  <aside id="drawer" class="drawer hidden" aria-label="Detalle de la llamada"></aside>
+</div>
 
 <script>
-const OUTCOME = { return_created:"Devolución registrada", transferred:"Transferida a una persona", order_not_found:"Pedido no encontrado",
-  abandoned:"No registró la devolución", rejected:"Rechazada por la política", no_request:"Sin consultar pedido", no_result:"Sin resultado de la herramienta", unknown:"Sin clasificar" };
-const CODE = { ok:"Se puede devolver", not_found:"Pedido no encontrado", already_returned:"Ya devuelto", outlet:"Outlet", expired:"Más de 30 días" };
-const STATUS = { pending:"Pendiente", done:"Resuelta", none:"Sin seguimiento" };
+const OUTCOME = {
+  return_created:["Devolución registrada","#0f9d6b"], transferred:["Transferida a una persona","#d97706"], order_not_found:["Pedido no encontrado","#dc2626"],
+  abandoned:["Sin registrar la devolución","#ea580c"], rejected:["No elegible por política","#64748b"], no_request:["Sin consulta de pedido","#94a3b8"],
+  no_result:["Sin resultado de la herramienta","#7c3aed"], unknown:["Sin clasificar","#94a3b8"] };
+const CODE = { ok:"Elegible", not_found:"Pedido no encontrado", already_returned:"Ya devuelto", outlet:"Outlet", expired:"Fuera de plazo (30 días)" };
+const STATUS = { pending:["Pendiente","#d97706"], done:["Resuelta","#0f9d6b"], none:["Sin seguimiento","#94a3b8"] };
+const oc = (o) => OUTCOME[o] || OUTCOME.unknown;
 const $ = (id) => document.getElementById(id);
-const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
-let key = sessionStorage.getItem("dashKey") || "";
-$("key").value = key;
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined && text !== null) e.textContent = text; if (cls) e.className = cls; return e; };
+const svg = (tag, attrs = {}, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; };
+const pill = (text, color) => { const p = el("span", text, "pill"); p.style.setProperty("--c", color); return p; };
+const show = (id, on) => $(id).classList.toggle("hidden", !on);
+
+const PAGE = 25;
+let key = sessionStorage.getItem("dashKey") || "", view = "overview", page = 0, listTotal = 0, summary = null, refreshTimer = null;
+let preset = null; // filtros iniciales de la vista de lista
 
 async function api(path, options = {}) {
   const r = await fetch("/dashboard/api" + path, { ...options, headers: { "X-Dashboard-Key": key, "Content-Type": "application/json" } });
-  if (r.status === 401) throw new Error("Clave incorrecta.");
-  if (r.status === 503) throw new Error("El servidor no tiene configurada la clave del dashboard.");
+  if (r.status === 401) { logout("Clave incorrecta."); throw new Error("Clave incorrecta."); }
+  if (r.status === 503) throw new Error("El servidor no tiene configurada la clave del panel.");
   if (!r.ok) throw new Error("Error " + r.status);
   return r.json();
 }
-const fmtDate = (s) => s ? new Date(s).toLocaleString("es-ES", { dateStyle:"short", timeStyle:"short" }) : "—";
-const fmtDur = (s) => s == null ? "—" : s >= 60 ? Math.floor(s/60) + " min " + Math.round(s%60) + " s" : Math.round(s) + " s";
-const usd = (v) => v == null ? "—" : "$" + v.toFixed(3);
 
-function bars(target, items, label) {
-  target.replaceChildren();
-  if (!items.length) { target.append(el("div", "Sin datos en este periodo.", "mute")); return; }
-  const max = Math.max(...items.map(i => i.count));
-  for (const i of items) {
-    const row = el("div", undefined, "bar"), track = el("div", undefined, "t"), fill = el("i");
-    fill.style.width = (100 * i.count / max) + "%"; track.append(fill);
-    row.append(el("span", label(i)), track, el("span", String(i.count), "n")); target.append(row);
-  }
+const nf = new Intl.NumberFormat("es-ES");
+const fmtDate = (s) => s ? new Date(s).toLocaleString("es-ES", { day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit" }) : "—";
+const fmtDur = (s) => s == null ? "—" : s >= 60 ? Math.floor(s/60) + " min " + String(Math.round(s%60)).padStart(2, "0") + " s" : Math.round(s) + " s";
+const usd = (v, d = 3) => v == null ? "—" : "$" + v.toFixed(d);
+const pct = (v) => v == null ? "—" : String(v).replace(".", ",") + " %";
+
+/* ---------- Acceso ---------- */
+function logout(message) {
+  sessionStorage.removeItem("dashKey"); key = ""; clearInterval(refreshTimer);
+  show("app", false); show("gate", true); $("gateErr").textContent = message || ""; $("key").value = ""; $("key").focus();
+}
+async function login() {
+  key = $("key").value.trim(); if (!key) return;
+  try { await api("/summary?days=1"); } catch (e) { $("gateErr").textContent = e.message; return; }
+  sessionStorage.setItem("dashKey", key); show("gate", false); show("app", true); route("overview");
+  clearInterval(refreshTimer); refreshTimer = setInterval(() => { if ($("drawer").classList.contains("hidden")) refresh(); }, 60000);
 }
 
-async function loadAll() {
+/* ---------- Navegación ---------- */
+function route(v, filters) {
+  view = v; page = 0; preset = filters || null;
+  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+  show("v-overview", v === "overview"); show("v-list", v === "calls" || v === "followup"); show("v-insights", v === "insights");
+  if (v === "calls" || v === "followup") setupList();
+  refresh();
+}
+document.querySelectorAll("#nav button").forEach(b => b.onclick = () => route(b.dataset.view));
+
+async function refresh() {
   $("msg").textContent = "";
   try {
-    const days = $("days").value;
-    const [s, ins] = await Promise.all([api("/summary?days=" + days), api("/insights?days=" + days)]);
-    const kpi = (v, l) => { const c = el("div", undefined, "card kpi"); c.append(el("div", v, "v"), el("div", l, "l")); return c; };
-    $("kpis").replaceChildren(
-      kpi(s.total_calls, "Llamadas"),
-      kpi(s.resolved_without_human_pct == null ? "—" : s.resolved_without_human_pct + " %", "Resueltas sin persona"),
-      kpi(s.returns_created, "Devoluciones registradas"),
-      kpi(fmtDur(s.avg_duration_seconds), "Duración media"),
-      kpi(usd(s.avg_cost), "Coste medio por llamada"),
-      kpi(usd(s.total_cost), "Coste total"),
-      kpi(s.pending_follow_ups, "Pendientes de seguimiento"));
-    bars($("outcomes"), s.outcomes, i => OUTCOME[i.outcome] || i.outcome);
-    bars($("byday"), s.calls_by_day, i => i.day);
-    bars($("codes"), s.eligibility_codes, i => CODE[i.code] || i.code);
-    bars($("reasons"), s.ended_reasons, i => i.reason);
-    const box = $("insights"); box.replaceChildren();
-    if (!ins.insights.length) box.append(el("div", "Nada que señalar en este periodo.", "mute"));
-    for (const i of ins.insights) {
-      const d = el("div", undefined, "insight");
-      d.append(el("b", i.title + " (" + i.count + ")"), el("span", i.suggestion));
-      box.append(d);
-    }
-    await loadQueue();
+    summary = await api("/summary?days=" + $("days").value);
+    const b = $("pendBadge"); b.textContent = summary.pending_follow_ups; show("pendBadge", summary.pending_follow_ups > 0);
+    $("updated").textContent = "Actualizado " + new Date().toLocaleTimeString("es-ES", { hour:"2-digit", minute:"2-digit" });
+    if (view === "overview") renderOverview(summary);
+    if (view === "insights") await renderInsights();
+    if (view === "calls" || view === "followup") await loadList();
   } catch (e) { $("msg").textContent = e.message; }
 }
 
-async function loadQueue() {
-  const data = await api("/calls?follow_up=" + $("filter").value);
-  const body = $("queue"); body.replaceChildren();
-  if (!data.calls.length) { const r = el("tr"), c = el("td", "No hay llamadas en esta lista.", "mute"); c.colSpan = 6; r.append(c); body.append(r); }
-  for (const c of data.calls) {
-    const r = el("tr", undefined, "click");
-    r.append(el("td", fmtDate(c.started_at)), el("td", OUTCOME[c.outcome] || "Sin clasificar"),
-      el("td", c.order_id == null ? "—" : "#" + c.order_id), el("td", fmtDur(c.duration_seconds)),
-      (() => { const t = el("td"); t.append(el("span", STATUS[c.follow_up_status], "tag " + c.follow_up_status)); return t; })(),
-      el("td", c.follow_up_note || "", "mute"));
-    r.onclick = () => openDetail(c.id); body.append(r);
+/* ---------- Resumen ---------- */
+function delta(cur, prev, lowerIsBetter, points) {
+  const d = el("div", undefined, "d flat");
+  if (cur == null || prev == null || (!points && prev === 0)) { d.append(el("span", "Sin periodo anterior con el que comparar")); return d; }
+  const diff = points ? cur - prev : (cur - prev) / prev * 100;
+  if (Math.abs(diff) < 0.05) { d.append("Sin cambios ", el("span", "vs periodo anterior")); return d; }
+  const good = lowerIsBetter ? diff < 0 : diff > 0;
+  d.className = "d " + (good ? "good" : "bad");
+  d.append((diff > 0 ? "▲ " : "▼ ") + Math.abs(diff).toFixed(1).replace(".", ",") + (points ? " pp " : " % "), el("span", "vs periodo anterior"));
+  return d;
+}
+
+function renderOverview(s) {
+  $("periodLabel").textContent = "Últimos " + s.days + " días, comparado con los " + s.days + " anteriores.";
+  const a = $("alert"); a.replaceChildren();
+  const box = el("div", undefined, "alert" + (s.pending_follow_ups ? "" : " ok"));
+  if (s.pending_follow_ups) {
+    const go = el("button", "Revisar ahora", "btn"); go.onclick = () => route("followup");
+    box.append(el("b", nf.format(s.pending_follow_ups)), el("span", s.pending_follow_ups === 1 ? "llamada necesita que una persona la revise." : "llamadas necesitan que una persona las revise."), go);
+  } else box.append(el("span", "No hay llamadas pendientes de seguimiento."));
+  a.append(box);
+
+  const p = s.previous;
+  const kpi = (label, value, dEl) => { const c = el("div", undefined, "card kpi"); c.append(el("div", label, "l"), el("div", value, "v"), dEl); return c; };
+  $("kpis").replaceChildren(
+    kpi("Llamadas atendidas", nf.format(s.total_calls), delta(s.total_calls, p.total_calls, false)),
+    kpi("Resueltas sin persona", pct(s.resolved_without_human_pct), delta(s.resolved_without_human_pct, p.resolved_without_human_pct, false, true)),
+    kpi("Devoluciones registradas", nf.format(s.returns_created), delta(s.returns_created, p.returns_created, false)),
+    kpi("Duración media", fmtDur(s.avg_duration_seconds), delta(s.avg_duration_seconds, p.avg_duration_seconds, true)),
+    kpi("Coste por llamada", usd(s.avg_cost), delta(s.avg_cost, p.avg_cost, true)));
+
+  columns($("byday"), s.calls_by_day, s.days);
+  stacked($("outcomes"), s.outcomes);
+  hbars($("codes"), s.eligibility_codes, i => CODE[i.code] || i.code);
+  hbars($("reasons"), s.ended_reasons, i => i.reason);
+}
+
+function none(target) { target.replaceChildren(el("div", "Sin datos en este periodo.", "empty")); }
+
+function stacked(target, items) {
+  target.replaceChildren();
+  const total = items.reduce((a, i) => a + i.count, 0);
+  if (!total) return none(target);
+  const bar = el("div", undefined, "stack");
+  for (const i of items) { const seg = el("i"); seg.style.width = (100 * i.count / total) + "%"; seg.style.background = oc(i.outcome)[1]; seg.title = oc(i.outcome)[0] + ": " + i.count; bar.append(seg); }
+  target.append(bar);
+  for (const i of items) {
+    const r = el("div", undefined, "legend-row"), sw = el("i"); sw.style.background = oc(i.outcome)[1];
+    r.append(sw, el("span", oc(i.outcome)[0]), el("span", String(i.count), "n"), el("span", Math.round(100 * i.count / total) + " %", "p"));
+    r.style.cursor = "pointer"; r.onclick = () => route("calls", { outcome: i.outcome, period: true }); target.append(r);
   }
 }
 
-async function openDetail(id) {
-  const c = await api("/calls/" + id), box = $("detail");
-  box.replaceChildren(); box.style.display = "block";
-  const note = el("textarea"); note.rows = 2; note.maxLength = 1000; note.style.width = "100%"; note.placeholder = "Nota para el equipo (opcional)"; note.value = c.follow_up_note || "";
-  const save = (status) => async () => { try { await api("/calls/" + id + "/follow-up", { method:"PATCH", body: JSON.stringify({ status, note: note.value }) }); box.style.display = "none"; loadAll(); } catch (e) { $("msg").textContent = e.message; } };
-  const done = el("button", "Marcar como resuelta", "ok"), pend = el("button", "Dejar pendiente"), none = el("button", "Quitar de la cola");
-  done.onclick = save("done"); pend.onclick = save("pending"); none.onclick = save("none");
-  const actions = el("div", undefined, "row"); actions.append(done, pend, none);
-  const title = el("b", (OUTCOME[c.outcome] || "Sin clasificar") + " · " + fmtDate(c.started_at));
-  const meta = el("div", "Pedido: " + (c.order_id == null ? "—" : "#" + c.order_id) + " · Comprobación: " + (CODE[c.last_check_code] || "—") +
-    " · Duración: " + fmtDur(c.duration_seconds) + " · Fin: " + (c.ended_reason || "—") + " · Coste: " + usd(c.cost), "mute");
-  const tr = el("pre", c.transcript || "(sin transcripción)");
-  box.append(title, meta, tr, note, actions);
-  box.scrollIntoView({ behavior:"smooth", block:"nearest" });
+function hbars(target, items, label) {
+  target.replaceChildren();
+  if (!items.length) return none(target);
+  const max = Math.max(...items.map(i => i.count));
+  for (const i of items) {
+    const row = el("div", undefined, "hbar"), t = el("div", undefined, "t"), f = el("i");
+    f.style.width = (100 * i.count / max) + "%"; t.append(f);
+    row.append(el("span", label(i)), t, el("span", String(i.count), "n")); target.append(row);
+  }
 }
 
-$("enter").onclick = () => { key = $("key").value.trim(); sessionStorage.setItem("dashKey", key); loadAll(); };
-$("key").onkeydown = (e) => { if (e.key === "Enter") $("enter").click(); };
-$("reload").onclick = loadAll; $("days").onchange = loadAll; $("filter").onchange = () => loadQueue().catch(e => $("msg").textContent = e.message);
-if (key) loadAll(); else $("msg").textContent = "Introduce la clave del dashboard para ver los datos.";
+function columns(target, byDay, days) {
+  target.replaceChildren();
+  if (!byDay.length) return none(target);
+  const counts = Object.fromEntries(byDay.map(d => [d.day, d.count])), list = [];
+  const today = new Date(); today.setUTCHours(0, 0, 0, 0);
+  for (let k = days - 1; k >= 0; k--) { const d = new Date(today - k * 864e5), iso = d.toISOString().slice(0, 10); list.push({ iso, d, n: counts[iso] || 0 }); }
+  const max = Math.max(...list.map(x => x.n), 1), W = 560, H = 200, L = 28, B = 22, plot = H - B - 8, bw = (W - L) / list.length;
+  const s = svg("svg", { viewBox:`0 0 ${W} ${H}`, width:"100%", role:"img", "aria-label":"Llamadas por día" });
+  for (const f of [0, .5, 1]) { const y = 8 + plot * (1 - f); s.append(svg("line", { x1:L, x2:W, y1:y, y2:y, stroke:"#e2e8f0" }), svg("text", { x:L - 6, y:y + 3, "text-anchor":"end" }, String(Math.round(max * f)))); }
+  list.forEach((x, i) => {
+    const h = plot * x.n / max, r = svg("rect", { x:L + i * bw + bw * .2, y:8 + plot - h, width:bw * .6, height:Math.max(h, x.n ? 2 : 0), rx:2, fill:"#0f172a" });
+    r.append(svg("title", {}, x.d.toLocaleDateString("es-ES", { day:"numeric", month:"long" }) + ": " + x.n + " llamadas")); s.append(r);
+    if (list.length <= 14 || i % Math.ceil(list.length / 10) === 0) s.append(svg("text", { x:L + i * bw + bw / 2, y:H - 6, "text-anchor":"middle" }, x.d.getUTCDate() + "/" + (x.d.getUTCMonth() + 1)));
+  });
+  target.append(s);
+}
+
+/* ---------- Lista de llamadas (Llamadas y Seguimiento) ---------- */
+function setupList() {
+  const isFollow = view === "followup";
+  $("listTitle").textContent = isFollow ? "Seguimiento" : "Llamadas";
+  $("listLead").textContent = isFollow ? "Llamadas que una persona debería revisar: transferencias, pedidos no encontrados y clientes que no llegaron a registrar la devolución." : "Todas las llamadas atendidas por el agente. Pulsa una fila para ver la conversación.";
+  const sel = $("fOutcome"); sel.replaceChildren(new Option("Todos los resultados", ""));
+  for (const k in OUTCOME) if (k !== "unknown") sel.append(new Option(OUTCOME[k][0], k));
+  $("fOrder").value = ""; $("fOutcome").value = preset?.outcome || ""; $("fPeriod").value = preset?.period ? "period" : "";
+  $("fStatus").value = isFollow ? "pending" : "all";
+}
+function query(offset, limit) {
+  const q = new URLSearchParams({ follow_up: $("fStatus").value, limit, offset });
+  if ($("fOutcome").value) q.set("outcome", $("fOutcome").value);
+  if ($("fOrder").value) q.set("order_id", $("fOrder").value);
+  if ($("fPeriod").value === "period") q.set("days", $("days").value);
+  return q.toString();
+}
+async function loadList() {
+  const data = await api("/calls?" + query(page * PAGE, PAGE));
+  listTotal = data.total; const body = $("rows"); body.replaceChildren();
+  if (!data.calls.length) { const r = el("tr"), c = el("td", view === "followup" && $("fStatus").value === "pending" ? "No hay llamadas pendientes. Todo al día." : "No hay llamadas con estos filtros.", "empty"); c.colSpan = 7; r.append(c); r.style.cursor = "default"; body.append(r); }
+  for (const c of data.calls) {
+    const r = el("tr"), td = (child) => { const t = el("td"); t.append(child); return t; }, [st, stc] = STATUS[c.follow_up_status];
+    r.append(el("td", fmtDate(c.started_at)), td(pill(oc(c.outcome)[0], oc(c.outcome)[1])), el("td", c.order_id == null ? "—" : "#" + c.order_id),
+      el("td", fmtDur(c.duration_seconds)), el("td", usd(c.cost)), td(pill(st, stc)), el("td", c.follow_up_note || "", "muted"));
+    r.onclick = () => openDrawer(c.id); body.append(r);
+  }
+  const from = listTotal ? page * PAGE + 1 : 0, to = Math.min((page + 1) * PAGE, listTotal);
+  $("count").textContent = from + "–" + to + " de " + nf.format(listTotal);
+  $("prev").disabled = page === 0; $("next").disabled = to >= listTotal;
+}
+["fOrder", "fOutcome", "fStatus", "fPeriod"].forEach(id => $(id).addEventListener(id === "fOrder" ? "input" : "change", () => { page = 0; loadList().catch(e => $("msg").textContent = e.message); }));
+$("prev").onclick = () => { page--; loadList(); }; $("next").onclick = () => { page++; loadList(); };
+
+$("export").onclick = async () => {
+  try {
+    const rows = []; let offset = 0, total = 1;
+    while (offset < total && offset < 2000) { const d = await api("/calls?" + query(offset, 200)); total = d.total; rows.push(...d.calls); offset += 200; if (!d.calls.length) break; }
+    const head = ["fecha", "resultado", "pedido", "comprobacion", "duracion_s", "motivo_fin", "coste", "seguimiento", "nota", "vapi_call_id"];
+    const esc = (v) => { v = v == null ? "" : String(v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    const lines = [head.join(",")].concat(rows.map(c => [c.started_at, oc(c.outcome)[0], c.order_id, CODE[c.last_check_code] || "", c.duration_seconds, c.ended_reason, c.cost, STATUS[c.follow_up_status][0], c.follow_up_note, c.vapi_call_id].map(esc).join(",")));
+    const a = el("a"); a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\n")], { type:"text/csv;charset=utf-8" })); a.download = "llamadas.csv"; a.click(); URL.revokeObjectURL(a.href);
+  } catch (e) { $("msg").textContent = e.message; }
+};
+
+/* ---------- Mejoras ---------- */
+async function renderInsights() {
+  const data = await api("/insights?days=" + $("days").value), box = $("insights"); box.replaceChildren();
+  if (!data.insights.length) { box.append(el("div", "Nada que señalar en este periodo.", "empty")); return; }
+  for (const i of data.insights) {
+    const d = el("div", undefined, "insight"), c = el("div", String(i.count), "c"), body = el("div"), go = el("button", "Ver llamadas", "btn");
+    d.style.setProperty("--c", oc(i.outcome)[1]); body.append(el("b", i.title), el("span", i.suggestion, "muted"));
+    go.onclick = () => route("calls", { outcome: i.outcome, period: true }); d.append(c, body, go); box.append(d);
+  }
+}
+
+/* ---------- Detalle de una llamada ---------- */
+function closeDrawer() { show("drawer", false); show("scrim", false); }
+$("scrim").onclick = closeDrawer; document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDrawer(); });
+
+function chat(text) {
+  const box = el("div", undefined, "chat"); let any = false;
+  for (const line of (text || "").split("\n")) {
+    const m = line.match(/^(AI|User|Assistant|Bot|Customer)\s*:\s*(.*)$/i);
+    if (m) { any = true; const ai = /^(ai|assistant|bot)$/i.test(m[1]), b = el("div", undefined, "msg " + (ai ? "ai" : "user")); b.append(el("small", ai ? "Agente" : "Cliente"), m[2]); box.append(b); }
+    else if (line.trim() && box.lastChild) box.lastChild.append("\n" + line);
+  }
+  if (!any) { box.replaceChildren(el("div", text || "Sin transcripción.", "muted")); }
+  return box;
+}
+
+async function openDrawer(id) {
+  const c = await api("/calls/" + id), d = $("drawer"); d.replaceChildren();
+  const x = el("button", "×", "x"); x.onclick = closeDrawer; x.setAttribute("aria-label", "Cerrar");
+  const h = el("div", undefined, "drawer-h"), t = el("div");
+  t.append(pill(oc(c.outcome)[0], oc(c.outcome)[1]), el("div", fmtDate(c.started_at), "muted")); t.lastChild.style.marginTop = "6px"; h.append(t, x);
+  const b = el("div", undefined, "drawer-b"), facts = el("dl", undefined, "facts");
+  for (const [k, v] of [["Pedido", c.order_id == null ? "—" : "#" + c.order_id], ["Comprobación", CODE[c.last_check_code] || "—"], ["Duración", fmtDur(c.duration_seconds)],
+    ["Coste", usd(c.cost)], ["Fin de llamada", c.ended_reason || "—"], ["ID de llamada", (c.vapi_call_id || "").slice(0, 13) + "…"]]) {
+    const w = el("div"); w.append(el("dt", k), el("dd", v)); facts.append(w);
+  }
+  b.append(facts, el("h2", "Conversación"), chat(c.transcript));
+  const f = el("div", undefined, "drawer-f"), status = el("select", undefined, "ctl"), note = el("textarea");
+  for (const k of ["pending", "done", "none"]) status.append(new Option(STATUS[k][0], k));
+  status.value = c.follow_up_status; note.rows = 2; note.maxLength = 1000; note.placeholder = "Nota para el equipo (qué se hizo, a quién se llamó…)"; note.value = c.follow_up_note || "";
+  const save = el("button", "Guardar", "btn primary");
+  save.onclick = async () => { try { await api("/calls/" + id + "/follow-up", { method:"PATCH", body: JSON.stringify({ status: status.value, note: note.value }) }); closeDrawer(); refresh(); } catch (e) { $("msg").textContent = e.message; } };
+  const done = el("button", "Marcar como resuelta", "btn good"); done.onclick = () => { status.value = "done"; save.click(); };
+  const r = el("div", undefined, "row"); r.append(el("span", "Seguimiento", "muted"), status); const r2 = el("div", undefined, "row"); r2.append(done, save);
+  f.append(r, note, r2); d.append(h, b, f); show("drawer", true); show("scrim", true);
+}
+
+/* ---------- Arranque ---------- */
+$("enter").onclick = login; $("key").onkeydown = (e) => { if (e.key === "Enter") login(); };
+$("logout").onclick = () => logout(); $("days").onchange = refresh;
+if (key) { show("app", true); route("overview"); clearInterval(refreshTimer); refreshTimer = setInterval(() => { if ($("drawer").classList.contains("hidden")) refresh(); }, 60000); } else show("gate", true);
 </script>
 </body>
 </html>
