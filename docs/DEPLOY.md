@@ -15,9 +15,9 @@ Objetivo: la API FastAPI + una base de datos PostgreSQL en AWS, con una URL HTTP
 | Nombre de la base dentro del servidor | **`dbvenison`** (no `venison`: ver 3.4) |
 | Acceso a la base | **Modo público activado**; la única protección es la contraseña de 32 caracteres alfanuméricos |
 | Contenedor | Lightsail, servicio `returns-api`, Micro, escala 1 (10 $/mes) |
-| Imagen | `alexroca7/returns-api:v1`, en Docker Hub, repositorio **público**, `linux/amd64`, sin secretos |
+| Imagen | `alexroca7/returns-api:v2` (la `v1` no tenía el registro de llamadas), en Docker Hub, repositorio **público**, `linux/amd64`, sin secretos |
 | URL pública | En la consola: Lightsail → Containers → `returns-api` → **Public domain**. Es HTTPS con certificado de Amazon |
-| Variables de entorno del contenedor | `DATABASE_URL` y `API_KEY`, puestas en la consola de Lightsail |
+| Variables de entorno del contenedor | `DATABASE_URL`, `API_KEY` y `VAPI_SECRET`, puestas en la consola de Lightsail |
 | Dónde están los secretos | En el gestor de contraseñas (app Contraseñas): `returns-api API_KEY producción`, `Docker Hub · token subir-imagen` y `Lightsail · base de datos venison`. **Nunca en el repositorio ni en la imagen** |
 | Coste | ~25 $/mes en total, se cobre o no uso |
 
@@ -163,6 +163,16 @@ alternativa es la opción C. La contraseña de PostgreSQL en Lightsail no puede 
 2. Repetir el escaneo de secretos de la fase 1, `docker login -u alexroca7` y `docker push alexroca7/returns-api:v2`.
 3. En Lightsail: Containers → `returns-api` → **Deployments** → modificar el despliegue y cambiar **Source image** a
    `alexroca7/returns-api:v2` → **Save and deploy**. (Los nombres de los botones pueden variar.)
+
+**Caso real: la `v2` (registro de llamadas).** Orden que se siguió, pensado para no romper la API en marcha:
+1. **Primero la base:** `psql … -f db/migrations/001_calls.sql` contra la base de producción (responde solo `CREATE TABLE`).
+   Es seguro: crea una tabla nueva y no toca las existentes.
+2. Construir y probar en local la imagen `v2`, escanear que no lleva secretos y subirla a Docker Hub.
+3. En Lightsail, cambiar la imagen a `v2` y **añadir la variable `VAPI_SECRET`**, sin tocar las otras dos.
+4. Comprobar desde fuera: `/health` da 200 y `POST /vapi/end-of-call` sin secreto da 401 (con 503 faltaría la variable).
+5. Configurar Vapi (ver `docs/VAPI.md`, sección 8) y hacer una llamada: aparece una fila en `calls`.
+
+Si la imagen nueva fallara, Lightsail conserva el despliegue anterior. La tabla `calls` vacía no molesta a la `v1`.
 
 ### 3.6 Apagar todo
 

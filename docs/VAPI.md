@@ -194,9 +194,38 @@ caducan con el tiempo: conviene recargar el seed antes de repetir las pruebas.
   elegir herramientas, el primer cambio a probar es un modelo mayor.
 - Cada pedido admite una sola devolución: para repetir un registro hay que recargar el seed o usar otro pedido.
 
-## 8. Cómo reconstruirlo
+## 8. Aviso de fin de llamada (webhook)
+
+Cuando una llamada termina, Vapi envía un `POST` a la API con el informe de fin de llamada (`end-of-call-report`), y la API
+guarda una fila en la tabla `calls`. Vapi lo hace por sí solo en cuanto el asistente tiene una Server URL.
+
+**Credencial** (menú lateral **Integrations** → sección **Server Configuration** → **Add Custom Credential**):
+
+| Ajuste | Valor |
+|---|---|
+| Tipo | Bearer Token |
+| Credential Name | `venison-vapi-secret` |
+| Token | el `VAPI_SECRET` de producción (en el gestor de contraseñas, **nunca** en el repo) |
+| Header Name | `X-Vapi-Secret` |
+| Include Bearer Prefix | **apagado**: se envía el secreto tal cual |
+
+**En el asistente** (**Advanced** → **Webhook Server**): **Server URL** = `https://<DOMINIO_PUBLICO_DE_LIGHTSAIL>/vapi/end-of-call`,
+**Authorization** = la credencial anterior, y **HTTP Headers** vacío. Después, **Publish**.
+
+- **Se guarda:** id de la llamada (único), hora de inicio y fin, duración en segundos (calculada), motivo de fin, coste,
+  transcripción, y dos datos deducidos de `artifact.messages`: `transferred` (se llamó a `transfer_call_tool`) y
+  `return_created` (`create_return` devolvió `registered: true`). La grabación no se guarda.
+- **Por qué Bearer y no HMAC u OAuth:** es lo más simple y basta para una demo. HMAC (firma de cada mensaje) es más seguro
+  y sería lo recomendable en producción; OAuth exige un servidor de tokens.
+- **Verificado con una llamada real:** aparece la fila con duración, motivo de fin, coste y `return_created = true`.
+- **Límites:** Vapi lo intenta una sola vez por defecto, así que si la API o la base están caídas esa llamada no queda
+  registrada. Un informe sin `call.id` se rechaza con `422`. Los mensajes de Vapi que no son un informe de fin de llamada
+  se ignoran con `200`.
+
+## 9. Cómo reconstruirlo
 
 1. Crear las cuatro herramientas con la sección 3 (las dos de API Request con la URL y la clave reales).
 2. Crear el asistente con los ajustes de la sección 2 y pegar el prompt de la sección 4.
 3. **Asociar las cuatro herramientas** al asistente y publicar.
-4. Repetir las pruebas de la sección 6.
+4. Crear la credencial y la Server URL de la sección 8, y publicar.
+5. Repetir las pruebas de la sección 6 y comprobar que cada llamada aparece en `calls`.

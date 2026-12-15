@@ -1,11 +1,10 @@
 """Tests de POST /vapi/end-of-call (informe de fin de llamada de Vapi).
 
-Los informes de ejemplo usan solo campos que la documentación de Vapi confirma:
-message.type, call.id, startedAt, endedAt, endedReason, cost, artifact.transcript y artifact.messages.
-Dentro de artifact.messages, la documentación confirma los mensajes de usuario y del agente y que las
-herramientas llevan `toolCalls[].function.name` (llamada) y `name` + `toolCallId` + `result` (resultado, un
-texto). NO confirma el contenido exacto de `result` para una herramienta API Request: aquí se supone que es la
-respuesta JSON de la API. Hay que verificarlo con un informe real (ver tests marcados como "supuesto").
+Los informes de ejemplo usan solo campos confirmados: los que documenta Vapi (message.type, call.id,
+startedAt, endedAt, endedReason, cost, artifact.transcript, artifact.messages) y la forma REAL de los mensajes
+de herramienta de `create_return`, copiada de una llamada de prueba del 2026-12-15 (REAL_*). De la herramienta
+de transferencia solo se conoce lo que documenta Vapi: `toolCalls[].function.name`; su forma real aún no se ha
+verificado con una llamada que transfiera.
 """
 import copy
 from datetime import datetime, timezone
@@ -33,8 +32,50 @@ REPORT = {
 }
 
 
+# Mensajes reales (copiados de Vapi) de una llamada donde create_return registró una devolución.
+REAL_CREATE_RETURN_CALL = {
+    "role": "tool_calls",
+    "time": 1797326759364,
+    "message": "",
+    "toolCalls": [
+        {
+            "id": "call_2wxi0WLWwWLM1LWon63X3LlV",
+            "type": "function",
+            "function": {
+                "name": "create_return",
+                "arguments": "{\n  \"order_id\": 9,\n  \"postal_code\": \"28005\",\n  \"resolution\": \"refund\",\n  \"reason\": \"Me ha quedado pequeña.\"\n}",
+            },
+        }
+    ],
+    "secondsFromStart": 58.118,
+}
+REAL_CREATE_RETURN_RESULT = {
+    "name": "create_return",
+    "role": "tool_call_result",
+    "time": 1797326760058,
+    "result": "{\n  \"registered\": true,\n  \"code\": \"registered\",\n  \"message\": \"Perfecto, he registrado tu devolución. El equipo te confirmará los plazos.\",\n  \"return_id\": 2\n}",
+    "metadata": {
+        "responseBody": {
+            "code": "registered",
+            "message": "Perfecto, he registrado tu devolución. El equipo te confirmará los plazos.",
+            "return_id": 2,
+            "registered": True,
+        },
+        "responseHeaders": {
+            "date": "Tue, 15 Dec 2026 09:25:59 GMT",
+            "server": "uvicorn",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "content-length": "142",
+        },
+    },
+    "toolType": "apiRequest",
+    "toolCallId": "call_2wxi0WLWwWLM1LWon63X3LlV",
+    "secondsFromStart": 58.812,
+}
+
 def tool_call(name):
-    return {"role": "tool_calls", "toolCalls": [{"id": "t1", "type": "function", "function": {"name": name, "arguments": {}}}]}
+    return {"role": "tool_calls", "toolCalls": [{"id": "t1", "type": "function", "function": {"name": name, "arguments": "{}"}}]}
 
 
 def tool_result(name, result):
@@ -126,7 +167,14 @@ def test_different_calls_are_two_rows(vapi_client, db):
 
 # ---------- transferred y return_created (deducidos de artifact.messages) ----------
 
-def test_return_created_when_create_return_succeeded(vapi_client, db):  # supuesto: result = respuesta JSON de la API
+def test_return_created_with_real_vapi_messages(vapi_client, db):
+    messages = [REAL_CREATE_RETURN_CALL, REAL_CREATE_RETURN_RESULT]
+    vapi_client.post(URL, json=report(messages=messages))
+    (row,) = all_calls(db)
+    assert (row[7], row[8]) == (False, True)
+
+
+def test_return_created_when_create_return_succeeded(vapi_client, db):
     messages = [
         tool_call("create_return"),
         tool_result("create_return", '{"registered": true, "code": "registered", "message": "ok", "return_id": 2}'),
