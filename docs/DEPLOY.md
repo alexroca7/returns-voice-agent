@@ -183,6 +183,8 @@ Si la imagen nueva fallara, Lightsail conserva el despliegue anterior. La tabla 
 
 Con la `v3` y la migración sin hacer, el guardado de llamadas fallaría: la migración va siempre antes.
 
+**Caso: la `v4` (rediseño del panel).** Solo cambia la imagen: no hay migración nueva ni variables nuevas. Se construye `v4`, se sube a Docker Hub y en Lightsail se cambia la imagen; las variables `API_KEY`, `DATABASE_URL`, `VAPI_SECRET` y `DASHBOARD_KEY` se dejan como están. Comprobación: `/health` da 200, `/dashboard` contiene el texto «Operaciones» y `/dashboard/api/summary` sin clave da 401.
+
 ### 3.6 Apagar todo
 
 Cuando termine la demo, para dejar de pagar (estaba prevista para finales de noviembre y se amplió, ver sección 4):
