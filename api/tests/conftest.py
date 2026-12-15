@@ -26,6 +26,8 @@ if not _db_name.endswith("_test"):
 TEST_API_KEY = "test-key"
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["API_KEY"] = TEST_API_KEY
+TEST_VAPI_SECRET = "test-vapi-secret"
+os.environ["VAPI_SECRET"] = TEST_VAPI_SECRET
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -40,6 +42,7 @@ def reset_db():
     """Recarga el seed antes de cada test: así el orden de los tests no importa."""
     with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as conn:
         conn.execute(SEED_SQL.read_text())
+        conn.execute("TRUNCATE calls RESTART IDENTITY")  # el seed no toca el registro de llamadas
     yield
 
 
@@ -47,6 +50,12 @@ def reset_db():
 def client():
     """Cliente que envía la API key correcta en todas las peticiones."""
     return TestClient(app, headers={"X-API-Key": TEST_API_KEY})
+
+
+@pytest.fixture
+def vapi_client():
+    """Cliente que envía el secreto de Vapi (y NO la API key)."""
+    return TestClient(app, headers={"X-Vapi-Secret": TEST_VAPI_SECRET})
 
 
 @pytest.fixture

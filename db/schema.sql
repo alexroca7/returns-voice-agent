@@ -27,3 +27,21 @@ CREATE TABLE returns (
     resolution TEXT CHECK (resolution IN ('refund', 'exchange')),
     created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
+
+-- Llamadas atendidas por el agente (la rellena el informe de fin de llamada de Vapi).
+-- vapi_call_id UNIQUE: si el mismo informe llega dos veces, no se duplica la fila.
+-- Las columnas que pueden venir vacías en el informe no llevan NOT NULL.
+-- Misma definición que db/migrations/001_calls.sql (esa es para bases que ya existen).
+CREATE TABLE calls (
+    id SERIAL PRIMARY KEY,
+    vapi_call_id TEXT NOT NULL UNIQUE,
+    started_at TIMESTAMPTZ,
+    ended_at TIMESTAMPTZ,
+    duration_seconds DOUBLE PRECISION,
+    ended_reason TEXT,
+    cost NUMERIC(12, 6),
+    transcript TEXT,
+    transferred BOOLEAN NOT NULL DEFAULT FALSE,
+    return_created BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

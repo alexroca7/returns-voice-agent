@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Security
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel
 
+from app.calls import router as calls_router
 from app.db import get_connection
 
 API_KEY = os.environ.get("API_KEY")
@@ -166,3 +167,6 @@ def create_return(body: ReturnRequest):
 
 # Debe ir al final: include_router copia las rutas que ya estén definidas.
 app.include_router(router)
+
+# Informe de fin de llamada de Vapi: NO usa la X-API-Key, tiene su propio secreto (VAPI_SECRET).
+app.include_router(calls_router)
