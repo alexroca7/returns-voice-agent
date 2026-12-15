@@ -1,6 +1,6 @@
 # Agente de voz en Vapi
 
-Estado: **configurado y probado el 2026-11-25**. Este documento es una copia de la configuración que vive en Vapi
+Estado: **configurado y probado el 2026-12-15**. Este documento es una copia de la configuración que vive en Vapi
 (el prompt, las herramientas y los ajustes del asistente), para poder reconstruirla si se pierde. **No contiene
 secretos**: la API key, el teléfono de destino y la URL pública de la API se guardan fuera del repositorio.
 
@@ -39,11 +39,9 @@ creadas. Ver la sección 5.
 ### `check_eligibility` (tipo API Request)
 - **Descripción:** "Comprueba si un pedido se puede devolver. Úsala en cuanto el cliente quiera devolver algo y ya te
   haya dicho el número de pedido y su código postal; si falta alguno de los dos, pídeselo antes. Devuelve eligible
-  (true/false), un code y un message. Comprueba si un pedido se puede devolver. Úsala en cuanto el cliente quiera
-  devolver algo y ya te haya dicho el número de pedido y su código postal; si falta alguno de los dos, pídeselo antes.
-  Devuelve eligible (true/false), un code y un message. Si code es ok, outlet, expired o already_returned, lee en voz
-  alta el campo message tal cual. Si code es not_found, no leas message: sigue las instrucciones del prompt. No
-  inventes ni cambies el motivo. Si eligible es false, no ofrezcas registrar la devolución."
+  (true/false), un code y un message. Si code es ok, outlet, expired o already_returned, lee en voz alta el campo
+  message tal cual. Si code es not_found, no leas message: sigue las instrucciones del prompt. No inventes ni cambies
+  el motivo. Si eligible es false, no ofrezcas registrar la devolución."
 - **Método y URL:** `POST https://<DOMINIO_PUBLICO_DE_LIGHTSAIL>/returns/eligibility`. El dominio está en Lightsail →
   Containers → `returns-api` → **Public domain**. En el campo URL de Vapi, `https://` no se repite.
 - **Cabecera:** `X-API-Key` = la clave de producción (guardada en el gestor de contraseñas, **nunca** en el repo).
