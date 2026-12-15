@@ -13,6 +13,7 @@ from app.db import get_connection
 # Nombres de las herramientas en Vapi (ver docs/VAPI.md).
 TRANSFER_TOOL = "transfer_call_tool"
 CREATE_RETURN_TOOL = "create_return"
+CHECK_TOOL = "check_eligibility"
 
 # Secreto propio de este endpoint, distinto de API_KEY. Vapi lo envía en esta cabecera.
 # scheme_name propio: sin él, FastAPI lo llamaría "APIKeyHeader" igual que el de X-API-Key y se pisarían
@@ -91,6 +92,66 @@ def _return_was_created(messages: list) -> bool:
     return False
 
 
+def _json_object(value: Any) -> dict:
+    """Un texto JSON (o ya un dict) como dict; si no se puede, {}."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _last_eligibility_code(messages: list) -> str | None:
+    """El `code` del último resultado de check_eligibility (ok, not_found, outlet, expired, already_returned)."""
+    code = None
+    for item in messages:
+        item = _dict(item)
+        if item.get("name") == CHECK_TOOL and "result" in item:
+            found = _json_object(item["result"]).get("code")
+            if isinstance(found, str):
+                code = found
+    return code
+
+
+def _order_id(messages: list) -> int | None:
+    """El último número de pedido que el agente envió a check_eligibility o create_return."""
+    order_id = None
+    for item in messages:
+        tool_calls = _dict(item).get("toolCalls")
+        for tool_call in tool_calls if isinstance(tool_calls, list) else []:
+            function = _dict(_dict(tool_call).get("function"))
+            if function.get("name") not in (CHECK_TOOL, CREATE_RETURN_TOOL):
+                continue
+            value = _json_object(function.get("arguments")).get("order_id")
+            if isinstance(value, float) and value.is_integer():
+                value = int(value)
+            if isinstance(value, int) and not isinstance(value, bool) and 0 < value < 2**31:
+                order_id = value
+    return order_id
+
+
+def classify(called: set[str], return_created: bool, code: str | None) -> str:
+    """Cómo acabó la llamada, en una palabra (ver docs: dashboard)."""
+    if return_created:
+        return "return_created"
+    if TRANSFER_TOOL in called:
+        return "transferred"
+    if CHECK_TOOL not in called:
+        return "no_request"
+    if code == "not_found":
+        return "order_not_found"
+    if code == "ok":
+        return "abandoned"
+    if code in ("outlet", "expired", "already_returned"):
+        return "rejected"
+    return "no_result"
+
+
+# Resultados que necesitan que una persona mire la llamada (además de las transferencias).
+FOLLOW_UP_OUTCOMES = {"order_not_found", "abandoned", "no_result"}
+
+
 @router.post("/vapi/end-of-call", dependencies=[Depends(verify_vapi_secret)])
 def end_of_call(payload: dict[str, Any] = Body(...)):
     message = _dict(payload.get("message"))
@@ -113,12 +174,20 @@ def end_of_call(payload: dict[str, Any] = Body(...)):
     messages = artifact.get("messages")
     messages = messages if isinstance(messages, list) else []
 
+    called = _called_tools(messages)
+    transferred = TRANSFER_TOOL in called
+    return_created = _return_was_created(messages)
+    code = _last_eligibility_code(messages)
+    outcome = classify(called, return_created, code)
+    follow_up = "pending" if transferred or outcome in FOLLOW_UP_OUTCOMES else "none"
+
     with get_connection() as conn:
         row = conn.execute(
             """
             INSERT INTO calls (vapi_call_id, started_at, ended_at, duration_seconds,
-                               ended_reason, cost, transcript, transferred, return_created)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                               ended_reason, cost, transcript, transferred, return_created,
+                               order_id, last_check_code, outcome, follow_up_status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (vapi_call_id) DO NOTHING
             RETURNING id
             """,
@@ -130,8 +199,12 @@ def end_of_call(payload: dict[str, Any] = Body(...)):
                 _text(message.get("endedReason")),
                 _number(message.get("cost")),
                 _text(artifact.get("transcript")),
-                TRANSFER_TOOL in _called_tools(messages),
-                _return_was_created(messages),
+                transferred,
+                return_created,
+                _order_id(messages),
+                code,
+                outcome,
+                follow_up,
             ),
         ).fetchone()
     return {"status": "saved" if row else "duplicate"}

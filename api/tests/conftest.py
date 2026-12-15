@@ -28,6 +28,8 @@ os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["API_KEY"] = TEST_API_KEY
 TEST_VAPI_SECRET = "test-vapi-secret"
 os.environ["VAPI_SECRET"] = TEST_VAPI_SECRET
+TEST_DASHBOARD_KEY = "test-dashboard-key"
+os.environ["DASHBOARD_KEY"] = TEST_DASHBOARD_KEY
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -56,6 +58,12 @@ def client():
 def vapi_client():
     """Cliente que envía el secreto de Vapi (y NO la API key)."""
     return TestClient(app, headers={"X-Vapi-Secret": TEST_VAPI_SECRET})
+
+
+@pytest.fixture
+def dash_client():
+    """Cliente que envía la clave del dashboard (y NO la API key)."""
+    return TestClient(app, headers={"X-Dashboard-Key": TEST_DASHBOARD_KEY})
 
 
 @pytest.fixture

@@ -17,7 +17,7 @@ Objetivo: la API FastAPI + una base de datos PostgreSQL en AWS, con una URL HTTP
 | Contenedor | Lightsail, servicio `returns-api`, Micro, escala 1 (10 $/mes) |
 | Imagen | `alexroca7/returns-api:v2` (la `v1` no tenía el registro de llamadas), en Docker Hub, repositorio **público**, `linux/amd64`, sin secretos |
 | URL pública | En la consola: Lightsail → Containers → `returns-api` → **Public domain**. Es HTTPS con certificado de Amazon |
-| Variables de entorno del contenedor | `DATABASE_URL`, `API_KEY` y `VAPI_SECRET`, puestas en la consola de Lightsail |
+| Variables de entorno del contenedor | `DATABASE_URL`, `API_KEY`, `VAPI_SECRET` y (desde la `v3`) `DASHBOARD_KEY`, puestas en la consola de Lightsail |
 | Dónde están los secretos | En el gestor de contraseñas (app Contraseñas): `returns-api API_KEY producción`, `Docker Hub · token subir-imagen` y `Lightsail · base de datos venison`. **Nunca en el repositorio ni en la imagen** |
 | Coste | ~25 $/mes en total, se cobre o no uso |
 
@@ -173,6 +173,15 @@ alternativa es la opción C. La contraseña de PostgreSQL en Lightsail no puede 
 5. Configurar Vapi (ver `docs/VAPI.md`, sección 8) y hacer una llamada: aparece una fila en `calls`.
 
 Si la imagen nueva fallara, Lightsail conserva el despliegue anterior. La tabla `calls` vacía no molesta a la `v1`.
+
+**Caso: la `v3` (panel del operador).** Mismo orden:
+1. **Primero la base:** `psql … -f db/migrations/002_call_followup.sql` (añade columnas a `calls`; se puede repetir sin problema y clasifica las llamadas ya guardadas).
+2. Construir la imagen `v3`, escanear secretos y subirla a Docker Hub.
+3. En Lightsail, cambiar la imagen a `v3` y **añadir la variable `DASHBOARD_KEY`** (un secreto nuevo, guardado en el gestor de contraseñas).
+4. Comprobar: `/dashboard` abre la página, `/dashboard/api/summary` sin clave da 401 y con la clave 200.
+5. Abrir `/dashboard` en el navegador, introducir la clave y ver las llamadas.
+
+Con la `v3` y la migración sin hacer, el guardado de llamadas fallaría: la migración va siempre antes.
 
 ### 3.6 Apagar todo
 

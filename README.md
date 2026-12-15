@@ -46,18 +46,29 @@ qué riesgos tiene: **[docs/NEGOCIO.md](docs/NEGOCIO.md)**.
 | `POST /returns/eligibility` | Saber si un pedido se puede devolver (`order_id`, `postal_code`) | Sí |
 | `POST /returns` | Registrar una devolución (`order_id`, `postal_code`, `resolution`, `reason` opcional) | Sí |
 | `POST /vapi/end-of-call` | Recibir el informe de fin de llamada de Vapi y guardarlo en `calls` | Sí, con un secreto propio (`X-Vapi-Secret`), no la `X-API-Key` |
+| `GET /dashboard` | Panel del operador (HTML; los datos los pide a `/dashboard/api/...`) | La página no; sus datos exigen una clave propia (`X-Dashboard-Key`) |
 
-La clave se envía en la cabecera `X-API-Key`; `POST /vapi/end-of-call` usa en cambio el secreto de Vapi. Sin ella, o con
+La clave se envía en la cabecera `X-API-Key`; `POST /vapi/end-of-call` usa en cambio el secreto de Vapi y el panel una tercera clave (`X-Dashboard-Key`). Sin ella, o con
 una incorrecta, la API responde **401**. Los dos endpoints de `/returns` responden siempre **200** con un `code` (`ok`, `registered`, `not_found`, `already_returned`,
 `outlet` o `expired`) y un `message` en español. Con la API arrancada, `/docs` muestra la documentación interactiva.
+
+## Panel del operador
+
+`/dashboard` es una página para la persona que trabaja con el agente (idea que surgió en una conversación con un FDE de HappyRobot: no basta con montar el agente, hay que dar visibilidad y operativa a quien lo supervisa). Muestra:
+
+- **Métricas** del periodo (7, 30 o 90 días): llamadas, % resueltas sin persona, devoluciones registradas, duración y coste, cómo terminan las llamadas y qué resultado dio la comprobación del pedido.
+- **Cola del operador:** llamadas que una persona debería revisar (transferidas, pedido no encontrado, cliente que no llegó a registrar la devolución). Se abre la transcripción y se marca como resuelta, con una nota.
+- **Mejoras sugeridas para el agente:** reglas simples (sin IA) que agrupan lo que el agente no resolvió.
+
+Cada llamada se clasifica al guardar el informe de Vapi (`return_created`, `transferred`, `order_not_found`, `abandoned`, `rejected`, `no_request`, `no_result`). Los datos solo se sirven con la clave `DASHBOARD_KEY`, distinta de las otras dos; la página se abre en el navegador y pide esa clave. Se crea con `db/migrations/002_call_followup.sql` en una base que ya existe.
 
 ## Qué hay en el repositorio
 
 ```
 returns-voice-agent/
 ├── api/                   API en Python (FastAPI + PostgreSQL)
-│   ├── app/               main.py (endpoints y reglas) y db.py (conexión)
-│   ├── tests/             67 tests con pytest
+│   ├── app/               main.py (endpoints y reglas), calls.py (informe de llamada), dashboard.py y static/ (panel) y db.py (conexión)
+│   ├── tests/             99 tests con pytest
 │   ├── Dockerfile         imagen para Lightsail (linux/amd64)
 │   ├── .env.example       variables de entorno, con valores falsos
 │   └── README.md          arrancar la API, base de tests y tests

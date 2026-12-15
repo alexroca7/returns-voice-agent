@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Venison · Panel del operador</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --mute:#667085; --line:#e4e7ec; --accent:#2457d6; --ok:#1a7f4b; --warn:#b54708; --bad:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 24px; background:var(--card); border-bottom:1px solid var(--line); }
+  h1 { font-size:18px; margin:0; } h2 { font-size:15px; margin:0 0 10px; }
+  main { max-width:1180px; margin:0 auto; padding:20px 24px 60px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  input, select, textarea, button { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); }
+  button { cursor:pointer; } button.primary { background:var(--accent); color:#fff; border-color:var(--accent); } button.ok { background:var(--ok); color:#fff; border-color:var(--ok); }
+  .grid { display:grid; gap:14px; } .kpis { grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); }
+  .two { grid-template-columns:repeat(auto-fit,minmax(330px,1fr)); margin-top:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .kpi .v { font-size:26px; font-weight:650; } .kpi .l { color:var(--mute); font-size:12px; }
+  .bar { display:grid; grid-template-columns:minmax(120px,40%) 1fr 34px; gap:8px; align-items:center; margin:5px 0; }
+  .bar .t { background:#eef2fb; border-radius:4px; height:12px; } .bar .t i { display:block; height:12px; border-radius:4px; background:var(--accent); }
+  .bar .n { text-align:right; color:var(--mute); }
+  table { width:100%; border-collapse:collapse; } th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; color:var(--mute); font-weight:600; } tr.click { cursor:pointer; } tr.click:hover { background:#f2f5fc; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; background:#eef2fb; }
+  .tag.pending { background:#fef0c7; color:var(--warn); } .tag.done { background:#d1fadf; color:var(--ok); }
+  .mute { color:var(--mute); } .err { color:var(--bad); margin:8px 0; }
+  .insight { border-left:3px solid var(--accent); padding:2px 0 2px 10px; margin:10px 0; }
+  .insight b { display:block; } pre { white-space:pre-wrap; background:#f3f4f6; border-radius:6px; padding:10px; max-height:300px; overflow:auto; margin:8px 0; }
+  #detail { margin-top:14px; display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Venison · Panel del operador</h1>
+  <div class="row">
+    <label class="mute" for="days">Periodo</label>
+    <select id="days"><option value="7">7 días</option><option value="30" selected>30 días</option><option value="90">90 días</option></select>
+    <input id="key" type="password" placeholder="Clave del dashboard" autocomplete="off" size="22">
+    <button class="primary" id="enter">Entrar</button>
+    <button id="reload" title="Actualizar">↻</button>
+  </div>
+</header>
+<main>
+  <div id="msg" class="err"></div>
+
+  <section class="grid kpis" id="kpis"></section>
+
+  <section class="grid two">
+    <div class="card"><h2>Cómo terminan las llamadas</h2><div id="outcomes"></div></div>
+    <div class="card"><h2>Llamadas por día</h2><div id="byday"></div></div>
+    <div class="card"><h2>Resultado de la comprobación del pedido</h2><div id="codes"></div></div>
+    <div class="card"><h2>Motivo de fin (según Vapi)</h2><div id="reasons"></div></div>
+  </section>
+
+  <section class="card" style="margin-top:14px">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Cola del operador</h2>
+      <div class="row"><label class="mute" for="filter">Mostrar</label>
+        <select id="filter"><option value="pending">Pendientes</option><option value="done">Resueltas</option><option value="none">Sin seguimiento</option><option value="all">Todas</option></select></div>
+    </div>
+    <p class="mute">Llamadas que una persona debería mirar: transferencias, pedidos no encontrados, clientes que no llegaron a registrar la devolución. Pulsa una fila para ver la transcripción.</p>
+    <div style="overflow:auto"><table><thead><tr><th>Fecha</th><th>Resultado</th><th>Pedido</th><th>Duración</th><th>Estado</th><th>Nota</th></tr></thead><tbody id="queue"></tbody></table></div>
+    <div id="detail" class="card"></div>
+  </section>
+
+  <section class="card" style="margin-top:14px">
+    <h2>Mejoras sugeridas para el agente</h2>
+    <p class="mute">Reglas automáticas sobre las llamadas del periodo (no usan IA): agrupan lo que el agente no resolvió.</p>
+    <div id="insights"></div>
+  </section>
+</main>
+
+<script>
+const OUTCOME = { return_created:"Devolución registrada", transferred:"Transferida a una persona", order_not_found:"Pedido no encontrado",
+  abandoned:"No registró la devolución", rejected:"Rechazada por la política", no_request:"Sin consultar pedido", no_result:"Sin resultado de la herramienta", unknown:"Sin clasificar" };
+const CODE = { ok:"Se puede devolver", not_found:"Pedido no encontrado", already_returned:"Ya devuelto", outlet:"Outlet", expired:"Más de 30 días" };
+const STATUS = { pending:"Pendiente", done:"Resuelta", none:"Sin seguimiento" };
+const $ = (id) => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+let key = sessionStorage.getItem("dashKey") || "";
+$("key").value = key;
+
+async function api(path, options = {}) {
+  const r = await fetch("/dashboard/api" + path, { ...options, headers: { "X-Dashboard-Key": key, "Content-Type": "application/json" } });
+  if (r.status === 401) throw new Error("Clave incorrecta.");
+  if (r.status === 503) throw new Error("El servidor no tiene configurada la clave del dashboard.");
+  if (!r.ok) throw new Error("Error " + r.status);
+  return r.json();
+}
+const fmtDate = (s) => s ? new Date(s).toLocaleString("es-ES", { dateStyle:"short", timeStyle:"short" }) : "—";
+const fmtDur = (s) => s == null ? "—" : s >= 60 ? Math.floor(s/60) + " min " + Math.round(s%60) + " s" : Math.round(s) + " s";
+const usd = (v) => v == null ? "—" : "$" + v.toFixed(3);
+
+function bars(target, items, label) {
+  target.replaceChildren();
+  if (!items.length) { target.append(el("div", "Sin datos en este periodo.", "mute")); return; }
+  const max = Math.max(...items.map(i => i.count));
+  for (const i of items) {
+    const row = el("div", undefined, "bar"), track = el("div", undefined, "t"), fill = el("i");
+    fill.style.width = (100 * i.count / max) + "%"; track.append(fill);
+    row.append(el("span", label(i)), track, el("span", String(i.count), "n")); target.append(row);
+  }
+}
+
+async function loadAll() {
+  $("msg").textContent = "";
+  try {
+    const days = $("days").value;
+    const [s, ins] = await Promise.all([api("/summary?days=" + days), api("/insights?days=" + days)]);
+    const kpi = (v, l) => { const c = el("div", undefined, "card kpi"); c.append(el("div", v, "v"), el("div", l, "l")); return c; };
+    $("kpis").replaceChildren(
+      kpi(s.total_calls, "Llamadas"),
+      kpi(s.resolved_without_human_pct == null ? "—" : s.resolved_without_human_pct + " %", "Resueltas sin persona"),
+      kpi(s.returns_created, "Devoluciones registradas"),
+      kpi(fmtDur(s.avg_duration_seconds), "Duración media"),
+      kpi(usd(s.avg_cost), "Coste medio por llamada"),
+      kpi(usd(s.total_cost), "Coste total"),
+      kpi(s.pending_follow_ups, "Pendientes de seguimiento"));
+    bars($("outcomes"), s.outcomes, i => OUTCOME[i.outcome] || i.outcome);
+    bars($("byday"), s.calls_by_day, i => i.day);
+    bars($("codes"), s.eligibility_codes, i => CODE[i.code] || i.code);
+    bars($("reasons"), s.ended_reasons, i => i.reason);
+    const box = $("insights"); box.replaceChildren();
+    if (!ins.insights.length) box.append(el("div", "Nada que señalar en este periodo.", "mute"));
+    for (const i of ins.insights) {
+      const d = el("div", undefined, "insight");
+      d.append(el("b", i.title + " (" + i.count + ")"), el("span", i.suggestion));
+      box.append(d);
+    }
+    await loadQueue();
+  } catch (e) { $("msg").textContent = e.message; }
+}
+
+async function loadQueue() {
+  const data = await api("/calls?follow_up=" + $("filter").value);
+  const body = $("queue"); body.replaceChildren();
+  if (!data.calls.length) { const r = el("tr"), c = el("td", "No hay llamadas en esta lista.", "mute"); c.colSpan = 6; r.append(c); body.append(r); }
+  for (const c of data.calls) {
+    const r = el("tr", undefined, "click");
+    r.append(el("td", fmtDate(c.started_at)), el("td", OUTCOME[c.outcome] || "Sin clasificar"),
+      el("td", c.order_id == null ? "—" : "#" + c.order_id), el("td", fmtDur(c.duration_seconds)),
+      (() => { const t = el("td"); t.append(el("span", STATUS[c.follow_up_status], "tag " + c.follow_up_status)); return t; })(),
+      el("td", c.follow_up_note || "", "mute"));
+    r.onclick = () => openDetail(c.id); body.append(r);
+  }
+}
+
+async function openDetail(id) {
+  const c = await api("/calls/" + id), box = $("detail");
+  box.replaceChildren(); box.style.display = "block";
+  const note = el("textarea"); note.rows = 2; note.maxLength = 1000; note.style.width = "100%"; note.placeholder = "Nota para el equipo (opcional)"; note.value = c.follow_up_note || "";
+  const save = (status) => async () => { try { await api("/calls/" + id + "/follow-up", { method:"PATCH", body: JSON.stringify({ status, note: note.value }) }); box.style.display = "none"; loadAll(); } catch (e) { $("msg").textContent = e.message; } };
+  const done = el("button", "Marcar como resuelta", "ok"), pend = el("button", "Dejar pendiente"), none = el("button", "Quitar de la cola");
+  done.onclick = save("done"); pend.onclick = save("pending"); none.onclick = save("none");
+  const actions = el("div", undefined, "row"); actions.append(done, pend, none);
+  const title = el("b", (OUTCOME[c.outcome] || "Sin clasificar") + " · " + fmtDate(c.started_at));
+  const meta = el("div", "Pedido: " + (c.order_id == null ? "—" : "#" + c.order_id) + " · Comprobación: " + (CODE[c.last_check_code] || "—") +
+    " · Duración: " + fmtDur(c.duration_seconds) + " · Fin: " + (c.ended_reason || "—") + " · Coste: " + usd(c.cost), "mute");
+  const tr = el("pre", c.transcript || "(sin transcripción)");
+  box.append(title, meta, tr, note, actions);
+  box.scrollIntoView({ behavior:"smooth", block:"nearest" });
+}
+
+$("enter").onclick = () => { key = $("key").value.trim(); sessionStorage.setItem("dashKey", key); loadAll(); };
+$("key").onkeydown = (e) => { if (e.key === "Enter") $("enter").click(); };
+$("reload").onclick = loadAll; $("days").onchange = loadAll; $("filter").onchange = () => loadQueue().catch(e => $("msg").textContent = e.message);
+if (key) loadAll(); else $("msg").textContent = "Introduce la clave del dashboard para ver los datos.";
+</script>
+</body>
+</html>
